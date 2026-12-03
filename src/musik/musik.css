@@ -121,3 +121,8 @@
   .musik-trek li { min-width: 200px; }
   .musik-roll { height: 56vh; }
 }
+
+.musik-muat,
+.musik-galat { font-size: 0.75rem; color: var(--m-muted); }
+.musik-galat { color: #d9480f; }
+.musik-kredit { margin: 0; font-size: 0.7rem; color: var(--m-muted); }

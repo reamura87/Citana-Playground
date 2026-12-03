@@ -40,7 +40,7 @@ export function encodeWAV(buffer) {
 // ---------- MIDI (format 1, 96 PPQ; satu langkah = 24 tick) ----------
 const PPQ = 96
 const TICK_STEP = PPQ / STEP_PER_BEAT
-const PROGRAM = { pulsa125: 80, pulsa25: 80, pulsa50: 80, segitiga: 38, gergaji: 81, sinus: 89, lonceng: 14, derau: 122 }
+const PROGRAM = { pulsa125: 80, pulsa25: 80, pulsa50: 80, segitiga: 38, gergaji: 81, sinus: 89, lonceng: 14, derau: 122, piano: 0, biola: 40 }
 
 function vlq(n) {
   const b = [n & 0x7f]

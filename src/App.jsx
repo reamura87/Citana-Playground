@@ -26,6 +26,7 @@ import GamePage from './pages/GamePage'
 import { Lapor, Privasi, Syarat } from './pages/halamanhukum'
 import TentangPage from './tentang/TentangPage'
 
+
 const AsistenWidget = lazy(
   () => import('./asisten/AsistenWidget')
   );

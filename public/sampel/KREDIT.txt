@@ -1,0 +1,9 @@
+Sampel piano dan biola
+======================
+Sumber : FluidR3 GM soundfont, dalam bentuk sampel per nada yang diekstrak oleh proyek "midi-js-soundfonts"
+         (https://github.com/gleitz/midi-js-soundfonts, berkas FluidR3_GM/acoustic_grand_piano-mp3.js dan violin-mp3.js)
+Lisensi: Creative Commons Attribution 3.0 (CC BY 3.0), sesuai pernyataan lisensi di repositori sumber.
+         Syarat utama: sebutkan sumber (atribusi), seperti catatan ini.
+Isi    : 21 nada per instrumen (setiap 3 semitone dari C2 sampai C7) dalam format MP3.
+         Nada di antaranya dibuat dengan mengubah kecepatan putar sampel terdekat.
+Catatan: Periksa teks lisensi pada repositori sumber bila kamu mengubah atau mendistribusikan ulang sampel.

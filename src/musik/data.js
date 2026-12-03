@@ -11,7 +11,7 @@ export const DRUM_BARIS = [49, 46, 42, 38, 45, 36]
 export const NAMA_DRUM = { 36: 'Kick', 38: 'Snare', 42: 'Hat tutup', 45: 'Tom', 46: 'Hat buka', 49: 'Crash' }
 
 // Harus sama dengan kunci INSTRUMEN di instrumen.js (diperiksa oleh uji)
-export const ID_INSTRUMEN = ['pulsa125', 'pulsa25', 'pulsa50', 'segitiga', 'gergaji', 'sinus', 'lonceng', 'derau', 'drum']
+export const ID_INSTRUMEN = ['pulsa125', 'pulsa25', 'pulsa50', 'segitiga', 'gergaji', 'sinus', 'lonceng', 'derau', 'drum', 'piano', 'biola']
 
 let cacah = 0
 export function idBaru(awalan = 'n') {
@@ -108,4 +108,24 @@ export function durasiDetik(lagu) {
 export function formatWaktu(detik) {
   const d = Math.max(0, Math.round(detik))
   return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`
+}
+
+// Contoh dengan instrumen asli: melodi biola, akor dan bas piano
+export function laguContohAsli() {
+  const n = (t, d, nada, v = 0.8) => ({ id: idBaru('n'), t, d, n: nada, v })
+  const melodi = laguContoh().trek[0].not.map((x) => ({ ...x, id: idBaru('n') }))
+  const akor = (t, nada) => nada.map((x) => n(t, 8, x, 0.62))
+  const piano = [
+    ...akor(0, [60, 64, 67]), ...akor(8, [59, 62, 67]), ...akor(16, [60, 64, 67]), ...akor(24, [59, 62, 67]),
+    ...akor(32, [59, 64, 67]), ...akor(40, [55, 59, 62]), ...akor(48, [57, 60, 64]), ...akor(56, [56, 59, 64]),
+    n(0, 8, 48, 0.85), n(8, 8, 43, 0.8), n(16, 8, 48, 0.85), n(24, 8, 43, 0.8),
+    n(32, 8, 40, 0.85), n(40, 8, 43, 0.8), n(48, 8, 45, 0.85), n(56, 8, 40, 0.8),
+  ]
+  return {
+    versi: 1, nama: 'Putri Cening Ayu (piano dan biola)', bpm: 96, birama: 4,
+    trek: [
+      { ...trekBaru('biola', 'Biola', 0), volume: 0.9, not: melodi },
+      { ...trekBaru('piano', 'Piano', 1), volume: 0.85, not: piano },
+    ],
+  }
 }

@@ -1,6 +1,6 @@
 // Mesin pemutar: mixer, penjadwal not berbasis jam audio, dan render offline.
 import { STEP_PER_BEAT, totalStep } from './data'
-import { INSTRUMEN } from './instrumen'
+import { INSTRUMEN, perluMemuat, siapkanLagu } from './instrumen'
 
 export const detikPerStep = (bpm) => 60 / bpm / STEP_PER_BEAT
 
@@ -70,6 +70,7 @@ export function indeksNot(lagu) {
 
 // Merender seluruh lagu ke AudioBuffer (dipakai untuk ekspor WAV)
 export async function renderLagu(lagu, { sampleRate = 44100, ekor = 1.5, Offline = globalThis.OfflineAudioContext } = {}) {
+  await siapkanLagu(lagu)
   const sd = detikPerStep(lagu.bpm)
   const S = totalStep(lagu)
   const ctx = new Offline(2, Math.ceil((S * sd + ekor) * sampleRate), sampleRate)
@@ -84,9 +85,10 @@ const LOOKAHEAD = 0.12
 const INTERVAL = 25
 
 export class Pemutar {
-  constructor(ambilLagu, { onBerhenti } = {}) {
+  constructor(ambilLagu, { onBerhenti, onMemuat } = {}) {
     this.ambilLagu = ambilLagu
     this.onBerhenti = onBerhenti
+    this.onMemuat = onMemuat
     this.ctx = null
     this.pratinjau = null
     this.graf = null
@@ -128,6 +130,14 @@ export class Pemutar {
     const ctx = this.pastikanCtx()
     if (ctx.state === 'suspended') await ctx.resume()
     this.hentikanJalur()
+    if (perluMemuat(this.ambilLagu())) {
+      this.onMemuat?.(true)
+      try {
+        await siapkanLagu(this.ambilLagu())
+      } finally {
+        this.onMemuat?.(false)
+      }
+    }
     const lagu = this.ambilLagu()
     const S = totalStep(lagu)
     const dari = dariStep >= S || dariStep < 0 ? 0 : Math.floor(dariStep)

@@ -2,6 +2,7 @@
 // Antarmuka instrumen: main(ctx, tujuan, { n, mulai, dur, vel }). Instrumen berbasis sampel (piano, biola)
 // nantinya cukup mengikuti antarmuka yang sama dan didaftarkan di INSTRUMEN.
 import { frekuensi } from './data'
+import { berlangganan as langgananSampel, buatInstrumenSampel } from './sampel'
 
 const cacheAset = new WeakMap()
 
@@ -185,4 +186,33 @@ export const INSTRUMEN = {
   lonceng: { id: 'lonceng', nama: 'Lonceng pixel', jenis: 'melodi', main: (ctx, tujuan, o) => lonceng(ctx, tujuan, ambilAset(ctx), o) },
   derau: { id: 'derau', nama: 'Derau bernada', jenis: 'melodi', main: (ctx, tujuan, o) => derauNada(ctx, tujuan, ambilAset(ctx), o) },
   drum: { id: 'drum', nama: 'Drum pixel', jenis: 'drum', main: (ctx, tujuan, o) => drum(ctx, tujuan, ambilAset(ctx), o) },
+}
+
+// ---------- Instrumen asli (berbasis sampel) ----------
+const NADA_SAMPEL = Array.from({ length: 21 }, (_, i) => 36 + i * 3)
+// Penyimpangan nada tiap sampel (cent) hasil pengukuran. Biola di atas C7 tidak terukur andal sehingga tidak dikoreksi.
+const PENALAAN_PIANO = { 36: 13, 39: 7, 42: 7, 45: 13, 48: 16, 51: 11, 54: 10, 57: 16, 60: 16, 63: 18, 66: 19, 69: 9, 72: 24, 75: 22, 78: 22, 81: 24, 84: 22, 87: 12, 90: 11, 93: 12, 96: 13 }
+const PENALAAN_BIOLA = { 36: 5, 39: 5, 42: 3, 45: 2, 48: 1, 51: 1, 54: 0, 57: 1, 60: -5, 63: -4, 66: -5, 69: 2, 72: -2, 75: -1, 78: 2, 81: -9, 84: -6, 87: 0 }
+INSTRUMEN.piano = buatInstrumenSampel({
+  id: 'piano', nama: 'Piano', folder: 'piano', nada: NADA_SAMPEL, gain: 5.5, rilis: 0.3, serang: 0.002, kecerahan: [2500, 16000], penalaan: PENALAAN_PIANO,
+  cadangan: (ctx, tujuan, o) => INSTRUMEN.sinus.main(ctx, tujuan, o),
+})
+INSTRUMEN.biola = buatInstrumenSampel({
+  id: 'biola', nama: 'Biola', folder: 'biola', nada: NADA_SAMPEL, gain: 4.6, rilis: 0.18, serang: 0.035, kecerahan: [4500, 16000],
+  loop: { mulai: 0.8, akhir: 2.8, silang: 0.4 }, penalaan: PENALAAN_BIOLA,
+  cadangan: (ctx, tujuan, o) => INSTRUMEN.gergaji.main(ctx, tujuan, o),
+})
+
+export const instrumenSampel = () => Object.values(INSTRUMEN).filter((i) => i.jenis === 'sampel')
+
+// Ringkasan keadaan pemuatan (untuk useSyncExternalStore di antarmuka)
+export const ringkasKeadaan = () => instrumenSampel().map((i) => `${i.id}:${i.keadaan}`).join(';')
+export const berlanggananInstrumen = langgananSampel
+
+export const perluMemuat = (lagu) => lagu.trek.some((t) => INSTRUMEN[t.instrumen]?.siapkan && INSTRUMEN[t.instrumen].keadaan !== 'siap')
+
+// Memuat semua instrumen sampel yang dipakai lagu. Yang gagal dimuat tetap berbunyi lewat suara pengganti.
+export async function siapkanLagu(lagu) {
+  const id = new Set(lagu.trek.map((t) => t.instrumen))
+  await Promise.all([...id].map((x) => INSTRUMEN[x]?.siapkan?.().catch(() => null)))
 }

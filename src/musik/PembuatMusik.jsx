@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import {
-  BATAS, STEP_PER_BEAT, STEP_PER_BIRAMA, adalahDrum, durasiDetik, formatWaktu, laguContoh, laguKosong,
+  BATAS, STEP_PER_BEAT, STEP_PER_BIRAMA, adalahDrum, durasiDetik, formatWaktu, laguContoh, laguContohAsli, laguKosong,
 } from './data'
 import {
   gantiInstrumen, gandakanNot, hapusNot, hapusTrek, rencanaGeser, setBirama, setBpm, setNama, tambahTrek, ubahNot, ubahTrek,
 } from './edit'
 import { bacaJSON, eksporJSON, eksporMidi, encodeWAV } from './ekspor'
 import { MAKS_JSON_BYTE } from './konstanta'
-import { INSTRUMEN } from './instrumen'
+import { INSTRUMEN, berlanggananInstrumen, ringkasKeadaan } from './instrumen'
 import { Pemutar, renderLagu } from './mesin'
 import { keadaanAwal, pereduksi } from './riwayat'
 import GulunganNada, { KB_W } from './GulunganNada'
@@ -61,8 +61,12 @@ export default function PembuatMusik() {
   const [pianoAktif, setPianoAktif] = useState(false)
   const [oktaf, setOktaf] = useState(4)
   const [panjang, setPanjang] = useState(2)
+  const [memuat, setMemuat] = useState(false)
   const [pesan, setPesan] = useState('')
 
+  const keadaanSampel = Object.fromEntries(
+    useSyncExternalStore(berlanggananInstrumen, ringkasKeadaan).split(';').map((x) => x.split(':')),
+  )
   const trek = lagu.trek.find((t) => t.id === trekAktifId) ?? lagu.trek[0]
   const rowH = adalahDrum(trek) ? 26 : 16
 
@@ -92,7 +96,7 @@ export default function PembuatMusik() {
 
   // Pemutar dibuat sekali; konteks audio baru dibuat saat pertama kali menekan tombol main
   useEffect(() => {
-    const p = new Pemutar(() => laguRef.current, { onBerhenti: () => setMain(false) })
+    const p = new Pemutar(() => laguRef.current, { onBerhenti: () => setMain(false), onMemuat: setMemuat })
     pemutarRef.current = p
     return () => {
       p.hancurkan()
@@ -100,6 +104,15 @@ export default function PembuatMusik() {
       clearTimeout(timerPesan.current)
     }
   }, [])
+
+  // Instrumen sampel (piano, biola) dimuat begitu dipakai oleh sebuah trek
+  const kunciInstrumen = [...new Set(lagu.trek.map((t) => t.instrumen))].sort().join(',')
+  useEffect(() => {
+    for (const id of kunciInstrumen.split(',')) {
+      const i = INSTRUMEN[id]
+      if (i?.siapkan && i.keadaan === 'belum') i.siapkan().catch(() => {})
+    }
+  }, [kunciInstrumen])
 
   // Volume, bisu, dan solo berlaku seketika saat lagu sedang dimainkan
   useEffect(() => {
@@ -155,7 +168,7 @@ export default function PembuatMusik() {
 
   async function mainJeda() {
     const p = pemutarRef.current
-    if (!p) return
+    if (!p || memuat) return
     if (main) {
       p.jeda()
       return
@@ -366,7 +379,8 @@ export default function PembuatMusik() {
             <summary>Proyek</summary>
             <div>
               <button type="button" onClick={(e) => { tutupMenu(e); if (window.confirm('Mulai lagu baru? Lagu yang sekarang akan hilang kecuali sudah kamu ekspor.')) ganti(laguKosong()) }}>Lagu baru</button>
-              <button type="button" onClick={(e) => { tutupMenu(e); ganti(laguContoh()) }}>Muat contoh</button>
+              <button type="button" onClick={(e) => { tutupMenu(e); ganti(laguContoh()) }}>Contoh: pixel</button>
+              <button type="button" onClick={(e) => { tutupMenu(e); ganti(laguContohAsli()) }}>Contoh: piano dan biola</button>
               <button type="button" onClick={(e) => { tutupMenu(e); berkasRef.current?.click() }}>Buka berkas JSON</button>
             </div>
           </details>
@@ -404,12 +418,23 @@ export default function PembuatMusik() {
                   <button type="button" onClick={() => ubah((l) => hapusTrek(l, t.id))} disabled={lagu.trek.length <= 1} aria-label={`Hapus trek ${t.nama}`} title="Hapus trek">×</button>
                 </div>
                 <select value={t.instrumen} aria-label="Instrumen" onChange={(e) => { ubah((l) => gantiInstrumen(l, t.id, e.target.value)); setPilihan([]) }}>
-                  {Object.values(INSTRUMEN).map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.nama}
-                    </option>
-                  ))}
+                  <optgroup label="Pixel (chiptune)">
+                    {Object.values(INSTRUMEN).filter((i) => i.jenis !== 'sampel').map((i) => (
+                      <option key={i.id} value={i.id}>
+                        {i.nama}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Instrumen asli">
+                    {Object.values(INSTRUMEN).filter((i) => i.jenis === 'sampel').map((i) => (
+                      <option key={i.id} value={i.id}>
+                        {i.nama}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
+                {keadaanSampel[t.instrumen] === 'memuat' && <small className="musik-muat">Memuat suara...</small>}
+                {keadaanSampel[t.instrumen] === 'gagal' && <small className="musik-galat">Gagal memuat sampel. Memakai suara pengganti.</small>}
                 <div className="musik-trek-bawah">
                   <input
                     type="range" min={0} max={1} step={0.01} value={t.volume} aria-label={`Volume ${t.nama}`}
@@ -442,8 +467,9 @@ export default function PembuatMusik() {
         <span ref={posisiRef}>Birama 1 · Ketukan 1</span>
         <span>{total} not</span>
         <span>{lagu.birama} birama · {formatWaktu(durasiDetik(lagu))}</span>
-        <span className="musik-pesan">{pesan}</span>
+        <span className="musik-pesan">{memuat ? 'Memuat suara...' : pesan}</span>
       </div>
+      <p className="musik-kredit">Suara piano dan biola: FluidR3 GM soundfont (CC BY 3.0), sampel dari proyek midi-js-soundfonts.</p>
     </section>
   )
 }
